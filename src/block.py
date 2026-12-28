@@ -1,4 +1,4 @@
-import hashlib
+﻿import hashlib
 import json
 import time
 
@@ -16,8 +16,9 @@ class Block:
         self.hash = self.compute_hash()         # 本区块哈希
 
     def _calc_merkle_root(self):
-        # 今日简化：把交易列表序列化后整体求哈希；1 月 29 日会换成真正的 Merkle 树
-        payload = json.dumps(self.transactions, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        # 简化版：把交易列表转成字典再序列化求哈希；1 月 29 日换成真正的 Merkle 树
+        txs = [t.to_dict() if hasattr(t, "to_dict") else t for t in self.transactions]
+        payload = json.dumps(txs, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def header(self):
