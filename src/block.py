@@ -2,6 +2,11 @@
 import json
 import time
 
+try:
+    from .merkle import merkle_root
+except ImportError:  # 直接运行 python src/block.py 时走这里
+    from merkle import merkle_root
+
 
 class Block:
     """一个区块 = 区块头 + 区块体（交易列表）。"""
@@ -9,17 +14,15 @@ class Block:
     def __init__(self, index, transactions, prev_hash, timestamp=None, nonce=0):
         self.index = index                      # 区块序号，创世块为 0
         self.timestamp = time.time() if timestamp is None else timestamp
-        self.transactions = list(transactions)  # 今日先用字符串占位，明天换成 Transaction
+        self.transactions = list(transactions)  # 交易列表（字符串或 Transaction 都支持）
         self.prev_hash = prev_hash              # 上一个区块的哈希
         self.nonce = nonce                      # 随机数，PoW 挖矿时才会变
-        self.merkle_root = self._calc_merkle_root()  # 简化版：交易列表整体哈希
+        self.merkle_root = self._calc_merkle_root()  # 交易列表的 Merkle 根
         self.hash = self.compute_hash()         # 本区块哈希
 
     def _calc_merkle_root(self):
-        # 简化版：把交易列表转成字典再序列化求哈希；1 月 29 日换成真正的 Merkle 树
-        txs = [t.to_dict() if hasattr(t, "to_dict") else t for t in self.transactions]
-        payload = json.dumps(txs, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        # 调用 Merkle 树模块：把交易列表构造成二叉树，返回根哈希
+        return merkle_root(self.transactions)
 
     def header(self):
         return {
