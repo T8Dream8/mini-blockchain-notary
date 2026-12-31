@@ -1,3 +1,15 @@
+"""模块1：Merkle 树（构建、根哈希、交易包含证明）。
+
+结构示意（4 笔交易）：
+    root = H(H(叶子0, 叶子1), H(叶子2, 叶子3))
+
+规则：
+- 叶子哈希 = SHA256(0x00 || 交易字节)，防第二原像攻击；
+- 内部节点 = SHA256(0x01 || 左孩子 || 右孩子)；
+- 每层节点数为奇数时，复制最后一个节点凑成偶数；
+- 证明长度是 O(log n)，轻节点不用拿到全部交易也能验证某笔交易在不在区块里。
+"""
+
 import hashlib
 import json
 
@@ -83,6 +95,8 @@ def verify_proof(tx, proof, root):
     for step in proof:
         if step["side"] == "left":
             current = node_hash(step["hash"], current)
-        else:
+        elif step["side"] == "right":
             current = node_hash(current, step["hash"])
+        else:
+            raise ValueError("证明格式错误：side 只能是 left 或 right")
     return current == root

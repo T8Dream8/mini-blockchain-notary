@@ -1,3 +1,13 @@
+"""模块1：UTXO 模型的交易结构。
+
+- TxInput：交易输入，引用之前某笔交易的某个输出，并携带签名占位
+- TxOutput：交易输出，记录收款地址和金额
+- Transaction：若干输入 + 若干输出
+
+tx_id 是交易的指纹，计算时只包含输入引用和输出，不包含签名，
+这样后面钱包模块补上 ECDSA 签名不会改变 tx_id。
+"""
+
 import hashlib
 import json
 
@@ -11,7 +21,7 @@ class TxInput:
         self.signature = signature        # 解锁签名，钱包模块写好后填进来
 
     def ref(self):
-        # 只包含“钱从哪里来”的引用，不含签名，用来算 tx_id
+        """只包含“钱从哪里来”的引用，不含签名，用来计算 tx_id。"""
         return {"prev_tx_id": self.prev_tx_id, "output_index": self.output_index}
 
     def to_dict(self):
@@ -52,6 +62,7 @@ class Transaction:
         self.tx_id = self.compute_tx_id()
 
     def compute_tx_id(self):
+        """对“输入引用 + 输出”做确定性序列化后求 SHA-256，得到 tx_id。"""
         payload = {
             "inputs": [i.ref() for i in self.inputs],
             "outputs": [o.to_dict() for o in self.outputs],
@@ -60,7 +71,7 @@ class Transaction:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     def is_coinbase(self):
-        # 创币交易：没有真正的输入，prev_tx_id 是 64 个 0、下标 -1
+        """判断是否是创币交易：只有一个输入，prev_tx_id 全 0，下标 -1。"""
         return (
             len(self.inputs) == 1
             and self.inputs[0].prev_tx_id == "0" * 64
@@ -69,9 +80,11 @@ class Transaction:
 
     @classmethod
     def create_coinbase(cls, address, amount):
+        """构造一笔创币交易（区块奖励）。"""
         return cls([TxInput("0" * 64, -1)], [TxOutput(address, amount)])
 
     def to_dict(self):
+        """转成可 JSON 序列化的字典。"""
         return {
             "tx_id": self.tx_id,
             "inputs": [i.to_dict() for i in self.inputs],
@@ -80,6 +93,7 @@ class Transaction:
 
     @classmethod
     def from_dict(cls, data):
+        """从字典还原交易，并校验内容与 tx_id 是否一致，不一致说明被篡改。"""
         tx = cls(
             [TxInput(**i) for i in data["inputs"]],
             [TxOutput(o["address"], o["amount"]) for o in data["outputs"]],

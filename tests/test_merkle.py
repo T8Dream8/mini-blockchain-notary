@@ -171,6 +171,16 @@ def test_get_proof_out_of_range_raises():
             pass
 
 
+def test_invalid_proof_side_raises():
+    txs = make_txs(2)
+    bad_proof = [{"hash": leaf_hash(txs[1]), "side": "up"}]
+    try:
+        verify_proof(txs[0], bad_proof, merkle_root(txs))
+        assert False, "非法 side 应该抛 ValueError"
+    except ValueError:
+        pass
+
+
 def test_block_merkle_root_and_proof_integration():
     chain = [create_genesis_block()]
     txs = make_real_transactions()
